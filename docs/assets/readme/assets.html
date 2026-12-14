@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Scholar Press README artwork</title>
+<style>
+:root {
+  --paper: #EDE3C8;
+  --ink: #1C1208;
+  --edition: #3D2E18;
+  --gold: #8B6914;
+  --rule: #8B7540;
+  --display: Georgia, 'Times New Roman', serif;
+  --utility: 'Courier New', monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #0F0D08; --ink: #D8CCAA; --edition: #C9A84C; --gold: #C9A84C; --rule: #7A6840; }
+}
+body { margin: 0; color: var(--ink); }
+[data-asset] { box-sizing: border-box; width: 880px; }
+.hero {
+  padding: 24px; background: var(--paper);
+  text-align: center; border: 1px solid var(--rule);
+}
+.masthead {
+  border-block: 6px double var(--ink);
+  padding: 36px 20px 32px;
+}
+h1 { font: 700 88px/1 var(--display); letter-spacing: -0.045em; margin: 13px 0 20px; }
+p { margin: 0; }
+.edition { color: var(--edition); font: 700 29px/1.25 var(--utility); letter-spacing: 0.08em; text-transform: uppercase; }
+.subtitle { font: italic 32px/1.3 var(--display); }
+.ornament {
+  display: flex; align-items: center; gap: 17px; justify-content: center;
+  color: var(--gold); margin-top: 24px;
+}
+.ornament::before, .ornament::after { content: ''; height: 1px; width: 90px; background: var(--rule); }
+.ornament i { display: block; width: 9px; height: 9px; background: currentColor; transform: rotate(45deg); }
+</style>
+<header class="hero" data-asset="masthead" data-alt="Scholar Press. Research Paper Analyser. Compare papers, trace the evidence.">
+  <div class="masthead">
+    <p class="edition">Research Paper Analyser</p>
+    <h1>Scholar Press</h1>
+    <p class="subtitle">Compare papers, trace the evidence.</p>
+    <div class="ornament" aria-hidden="true"><i></i></div>
+  </div>
+</header>

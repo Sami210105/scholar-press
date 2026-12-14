@@ -6,7 +6,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-DEFAULT_MODEL = "gemini-2.0-flash"
+# gemini-2.0-flash was retired by Google (404 NOT_FOUND), which silently killed
+# the last link of the provider fallback chain. Override via GEMINI_MODEL so a
+# deprecation can be absorbed with an env change instead of a code edit.
+DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 

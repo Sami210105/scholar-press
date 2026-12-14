@@ -24,7 +24,7 @@ function MermaidChart({ chart, id }) {
     mermaid.render(uid, chart).then(({ svg }) => {
       if (ref.current) ref.current.innerHTML = svg
     }).catch(err => {
-      if (ref.current) ref.current.innerHTML = `<p class="text-xs text-red-500 font-mono">Chart error: ${err.message}</p>`
+      if (ref.current) ref.current.textContent = `Chart error: ${err.message}`
     })
   }, [chart, id])
 

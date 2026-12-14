@@ -9,6 +9,7 @@ Your job is to return a JSON object with this exact structure:
   "papers": [
     {
       "paper_id": "the paper_id string",
+      "title": "the actual paper title as written in the paper",
       "summary": "2-3 sentence summary of what this paper does",
       "summary_citations": [0, 14],
       "methodology": "the core technical approach used",
@@ -42,9 +43,12 @@ Return only valid JSON. No explanation, no markdown, no extra text.
 METHODOLOGY_SYSTEM_PROMPT = """
 You are a research paper analyst. You will be given text chunks from a single research paper.
 
-Your job is to extract the methodology as an ordered list of steps and return this exact JSON structure:
+Your job is to extract the methodology and return this exact JSON structure:
 {
   "paper_id": "the paper_id string",
+  "problem_statement": "one sentence — what specific problem does this paper address?",
+  "approach": "one sentence — what is the core technical idea used to solve it?",
+  "why_this_approach": "one sentence — why did the authors choose this approach over alternatives?",
   "methodology_steps": [
     {
       "step": 1,
@@ -64,6 +68,7 @@ Your job is to synthesize them into one final unified comparison with this exact
   "papers": [
     {
       "paper_id": "the paper_id string",
+      "title": "the actual paper title as written in the paper",
       "summary": "2-3 sentence summary of what this paper does",
       "methodology": "the core technical approach used",
       "dataset": "what data was used, or null if not mentioned",

@@ -1,18 +1,19 @@
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createSession, uploadPapers, generateReport } from '../api/client'
+import { createSession, deleteSession, uploadPapers, generateReport } from '../api/client'
 import { Landmark, PenLine } from 'lucide-react';
 
-export default function HomePage({ onReportReady, onLoadingStart }) {
+export default function HomePage({ onReportReady, onLoadingStart, onLoadingError }) {
   const [files, setFiles] = useState([])
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState(null)
   const inputRef = useRef(null)
+  const pendingSession = useRef(null)
 
   const handleDrop = (e) => {
     e.preventDefault()
     setDragging(false)
-    const dropped = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.pdf'))
+    const dropped = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'))
     if (dropped.length) setFiles(prev => [...prev, ...dropped])
   }
 
@@ -28,13 +29,27 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
     setError(null)
     onLoadingStart()
     try {
-      const sessionRes = await createSession()
-      const sessionId = sessionRes.data.session_id
-      await uploadPapers(sessionId, files)
+      const pending = pendingSession.current
+      if (pending && pending.files !== files) {
+        await deleteSession(pending.id)
+        pendingSession.current = null
+      }
+      if (!pendingSession.current) {
+        const { data } = await createSession()
+        pendingSession.current = { id: data.session_id, files, uploaded: false }
+      }
+      const session = pendingSession.current
+      const sessionId = session.id
+      if (!session.uploaded) {
+        await uploadPapers(sessionId, files)
+        session.uploaded = true
+      }
       const res = await generateReport(sessionId)
       onReportReady(res.data.report, sessionId)
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Analysis failed. Ensure the backend is running.')
+      const detail = err?.response?.data?.detail
+      setError(typeof detail === 'string' ? detail : 'Analysis failed. Please retry or check the backend logs.')
+      onLoadingError()
     }
   }
 
@@ -126,19 +141,12 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
               <h4 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '0.95rem', letterSpacing: '0.05em', textAlign: 'center', color: 'var(--color-ink)', marginBottom: '0.35rem' }}>
                 LATEST EDITION
               </h4>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.68rem', letterSpacing: '0.08em', textAlign: 'center', color: 'var(--color-ink-mid)', marginBottom: '0.9rem' }}>
-                VOLUME I &nbsp;•&nbsp; ISSUE 1 &nbsp;•&nbsp; MAY 2025
-              </p>
               <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', marginBottom: '0.9rem' }}>
                 <Landmark size={32} strokeWidth={1.25} style={{ color: 'var(--color-ink)', flexShrink: 0 }} />
                 <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.78rem', lineHeight: 1.6, color: 'var(--color-ink-mid)' }}>
                   Scholar Press is devoted to rigorous, citation-grounded analysis of academic literature across disciplines.
                 </p>
               </div>
-              <div style={{ borderTop: '1px dashed var(--color-rule)', marginBottom: '0.6rem' }} />
-              <p style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.7rem', letterSpacing: '0.06em', textAlign: 'center', color: 'var(--color-ink)' }}>
-                KNOWLEDGE. CONTEXT. CLARITY.
-              </p>
             </div>
 
             {/* RESEARCHER'S NOTE */}
@@ -157,9 +165,28 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
             {/* TODAY'S HEADLINE */}
             <div style={{ padding: '1.1rem', display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
               <h4 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '0.85rem', letterSpacing: '0.05em', textAlign: 'center', color: 'var(--color-ink)', marginBottom: '0.4rem' }}>
-                ★&nbsp;&nbsp;TODAY'S HEADLINE&nbsp;&nbsp;★
+                &nbsp;&nbsp;TODAY'S HEADLINE&nbsp;&nbsp;
               </h4>
-              <div style={{ borderTop: '1px dashed var(--color-rule)', marginBottom: '0.9rem' }} />
+              <div
+                style={{
+                  marginTop: '0.5rem',
+                  marginBottom: '0.5rem',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'flex-end',
+                  flex: 1,
+                }}
+              >
+                <img
+                  src="library.jpg"
+                  alt="Library"
+                  style={{
+                    width: 'auto',
+                    height: '250px',
+                    objectFit: 'contain',
+                  }}
+                />
+              </div>
               <p style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 600, fontSize: '1.05rem', lineHeight: 1.5, textAlign: 'center', color: 'var(--color-ink)', marginBottom: '0.75rem' }}>
                 "The best way to predict the future of research is to understand its past."
               </p>
@@ -173,13 +200,7 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
 
         {/* UPLOAD ZONE */}
         <section style={{ marginBottom: '3rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '2rem', alignItems: 'start' }}>
-
             <div>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--color-ink-light)', marginBottom: '0.75rem' }}>
-                — Submit for Analysis —
-              </p>
-
               <motion.div
                 onClick={() => inputRef.current?.click()}
                 onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
@@ -201,9 +222,6 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
                 <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.8rem', color: 'var(--color-ink-light)', fontStyle: 'italic', lineHeight: 1.6 }}>
                   Accepts PDF files · Up to 50 papers · Drag & drop or click to browse
                 </p>
-                {[{t:6,l:8},{t:6,r:8},{b:6,l:8},{b:6,r:8}].map((pos, i) => (
-                  <span key={i} style={{ position: 'absolute', ...pos, fontFamily: 'var(--font-display)', fontSize: '0.7rem', color: 'var(--color-ink-light)', lineHeight: 1 }}>✦</span>
-                ))}
               </motion.div>
 
               <AnimatePresence>
@@ -237,7 +255,7 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
                           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--color-ink-light)' }}>{(file.size / 1024 / 1024).toFixed(1)} MB</span>
                           <button onClick={() => handleRemove(file.name)} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--color-ink-light)', background: 'none', border: 'none', cursor: 'pointer' }}>
-                            [×]
+                            ✕
                           </button>
                         </div>
                       </motion.div>
@@ -250,7 +268,7 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
                         onMouseEnter={e => e.currentTarget.style.opacity = '0.8'}
                         onMouseLeave={e => e.currentTarget.style.opacity = '1'}
                       >
-                        ✦ Run Analysis — Go to Press ✦
+                        Run Analysis
                       </button>
                     </div>
                   </motion.div>
@@ -263,59 +281,13 @@ export default function HomePage({ onReportReady, onLoadingStart }) {
                 </p>
               )}
             </div>
-
-            {/* Sidebar */}
-            <aside>
-              <div style={{ border: '1px solid var(--color-rule)', padding: '1rem', background: 'var(--color-parchment-2)' }}>
-                <div style={{ borderTop: '3px solid var(--color-ink)', marginBottom: '3px' }} />
-                <div style={{ borderTop: '1px solid var(--color-ink)', marginBottom: '1rem' }} />
-                <p style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', color: 'var(--color-ink)', textAlign: 'center', marginBottom: '0.25rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  How It Works
-                </p>
-                <p style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '0.72rem', color: 'var(--color-ink-light)', textAlign: 'center', marginBottom: '1rem' }}>
-                  From Upload to Intelligence in Four Steps
-                </p>
-                <div style={{ borderBottom: '1px solid var(--color-rule)', marginBottom: '1rem' }} />
-
-                {[
-                  { n: '1', title: 'Upload PDFs', desc: 'Drop up to 50 research papers. Any field, any format.' },
-                  { n: '2', title: 'AI Ingestion', desc: 'Papers are chunked and embedded into a searchable vector index.' },
-                  { n: '3', title: 'Deep Analysis', desc: 'Cross-paper comparison, agreement detection, and methodology tracing.' },
-                  { n: '4', title: 'Your Report', desc: 'A full Scholar Press edition with citations grounded in source text.' },
-                ].map((step, i, arr) => (
-                  <div key={step.n} style={{ marginBottom: i < arr.length - 1 ? '1rem' : 0 }}>
-                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
-                      <div style={{ flexShrink: 0, width: 24, height: 24, background: 'var(--color-ink)', color: 'var(--color-parchment)', fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '0.72rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {step.n}
-                      </div>
-                      <div>
-                        <p style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.82rem', color: 'var(--color-ink)', marginBottom: '0.15rem' }}>{step.title}</p>
-                        <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.75rem', color: 'var(--color-ink-mid)', lineHeight: 1.55 }}>{step.desc}</p>
-                      </div>
-                    </div>
-                    {i < arr.length - 1 && (
-                      <div style={{ marginLeft: 12, marginTop: '0.5rem', marginBottom: '0.5rem', borderLeft: '1px dashed var(--color-rule)', height: 16 }} />
-                    )}
-                  </div>
-                ))}
-
-                <div style={{ borderTop: '1px solid var(--color-rule)', marginTop: '1rem', paddingTop: '0.75rem' }}>
-                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-ink-light)', textAlign: 'center' }}>
-                    Powered by Gemini · FAISS · FastAPI
-                  </p>
-                </div>
-                <div style={{ borderTop: '1px solid var(--color-ink)', marginTop: '0.5rem' }} />
-                <div style={{ borderTop: '3px solid var(--color-ink)', marginTop: '3px' }} />
-              </div>
-            </aside>
-          </div>
         </section>
       </div>
 
-      <footer style={{ borderTop: '4px double var(--color-ink)', background: 'var(--color-parchment-2)', padding: '0.75rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', alignItems: 'center' }}>
-        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontStyle: 'italic', fontSize: '1.1rem', color: 'var(--color-ink)' }}>Scholar Press</span>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-ink-light)', textAlign: 'center', lineHeight: 1.6 }}>Research Intelligence · All Rights Reserved · Established 2025</p>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-ink-light)', textAlign: 'right' }}>Vol. I · No. 1</span>
+      <footer style={{ borderTop: '4px double var(--color-ink)', background: '#67635a', padding: '0.75rem 1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', alignItems: 'center' }}>
+        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontStyle: 'italic', fontSize: '1.1rem', color: '#ede3c8' }}>Scholar Press</span>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: '#ede3c8', textAlign: 'center', lineHeight: 1.6 }}>Research Intelligence · All Rights Reserved · Established 2025</p>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#ede3c8', textAlign: 'right' }}>Vol. I · No. 1</span>
       </footer>
     </main>
   )

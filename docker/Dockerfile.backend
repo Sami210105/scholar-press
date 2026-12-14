@@ -1,0 +1,38 @@
+# Backend Dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY backend/requirements.txt ./requirements.txt
+
+# Install torch from the CPU index first. PyPI's Linux wheel for torch is the
+# CUDA build, which drags in ~1.5GB of nvidia_* wheels (cusparse, cufft,
+# cusolver, triton...) for a container that has no GPU — that ballooned this
+# image to 9.8GB and filled the disk mid-build. Pinning the CPU wheel first
+# means requirements.txt's torch==2.12.1 is already satisfied (PEP 440 ignores
+# the +cpu local label for == matching) and pip never reaches for the CUDA stack.
+# Scoped to this layer only so a local `pip install -r requirements.txt` on the
+# host keeps its own index configuration.
+RUN pip install --no-cache-dir \
+    torch==2.12.1 --index-url https://download.pytorch.org/whl/cpu
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY backend/ ./
+
+# Create necessary directories
+RUN mkdir -p sessions data evaluation_results
+
+# Expose port
+EXPOSE 8000
+
+# Run the application
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

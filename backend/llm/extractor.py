@@ -1,5 +1,8 @@
 import json
-from llm.ollama_client import call_ollama as call_groq
+# Was `from llm.ollama_client import call_ollama as call_groq` — see
+# llm/provider.py. Ollama is unreachable from the Docker container.
+from llm.provider import call_llm as call_groq
+from cache.redis_cache import call_llm_with_cache
 from llm.prompts import build_methodology_prompt
 
 
@@ -19,7 +22,7 @@ def extract_methodology(paper_id, chunks):
         }
     ]
 
-    raw_response = call_groq(messages, json_mode=True, max_tokens=2048)
+    raw_response = call_llm_with_cache(messages, json_mode=True, max_tokens=2048)
     parsed = json.loads(raw_response)
     return parsed
 

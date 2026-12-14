@@ -1,7 +1,20 @@
 import json
 import random
-from llm.ollama_client import call_ollama as call_groq
+from langchain_core.messages import HumanMessage, SystemMessage
+# The historical import here was `from llm.ollama_client import call_ollama as
+# call_groq` — every "groq" call actually hit local Ollama (124.9s/call; 2.4s
+# on Groq) and 500'd inside Docker, where localhost is the container. Use the
+# provider layer instead: explicit provider, fallback chain, 429 backoff.
+from llm.provider import call_llm as call_groq
+from cache import call_llm_with_cache
 from llm.prompts import build_comparison_prompt, build_synthesis_prompt
+
+LANGCHAIN_AVAILABLE = True
+
+
+def cached_call_groq(messages, json_mode=False, max_tokens=2048, **kwargs):
+    """Call Groq with Redis caching if available."""
+    return call_llm_with_cache(messages, json_mode=json_mode, max_tokens=max_tokens, **kwargs)
 
 
 def format_chunks_for_prompt(chunks):
@@ -14,8 +27,43 @@ def format_chunks_for_prompt(chunks):
     return formatted
 
 
+def summarize_paper(paper_id, paper_chunks):
+    """Generate a concise summary of a single paper to reduce token usage."""
+    from llm.provider import call_llm
+
+    chunk_text = "\n\n".join([c["text"] for c in paper_chunks[:15]])
+
+    messages = [
+        {"role": "system", "content": "You are a research paper analyst. Provide a concise summary."},
+        {"role": "user", "content": f"Summarize this paper in 2-3 sentences, focusing on methodology, datasets, results, and limitations:\n\n{chunk_text}"}
+    ]
+
+    response = call_llm(messages, temperature=0.1, max_tokens=500)
+    return response
+
+
 def compare_papers(chunks):
-    formatted_input = format_chunks_for_prompt(chunks)
+    """
+    Compare papers using a two-step approach:
+    1. Summarize each paper individually (reduces token usage)
+    2. Compare the summaries (fits within Groq's TPM limit)
+    """
+    # Group chunks by paper
+    paper_chunks = {}
+    for c in chunks:
+        pid = c.get("paper_id", "unknown")
+        if pid not in paper_chunks:
+            paper_chunks[pid] = []
+        paper_chunks[pid].append(c)
+
+    # Step 1: Summarize each paper
+    summaries = {}
+    for pid, pchunks in paper_chunks.items():
+        print(f"  Summarizing {pid}...")
+        summaries[pid] = summarize_paper(pid, pchunks)
+
+    # Step 2: Compare summaries
+    summary_text = "\n\n".join([f"### {pid}\n{summary}" for pid, summary in summaries.items()])
 
     messages = [
         {
@@ -24,11 +72,11 @@ def compare_papers(chunks):
         },
         {
             "role": "user",
-            "content": f"Here are the research paper chunks to compare:\n{formatted_input}"
+            "content": f"Here are the paper summaries to compare:\n{summary_text}"
         }
     ]
 
-    raw_response = call_groq(messages, json_mode=True, max_tokens=2048)
+    raw_response = cached_call_groq(messages, json_mode=True, max_tokens=2048)
     parsed = json.loads(raw_response)
     return parsed
 
@@ -51,7 +99,7 @@ def synthesize_comparisons(group_results):
         }
     ]
 
-    raw_response = call_groq(messages, json_mode=True, max_tokens=4096)
+    raw_response = cached_call_groq(messages, json_mode=True, max_tokens=4096)
     parsed = json.loads(raw_response)
     return parsed
 

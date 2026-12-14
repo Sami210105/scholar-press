@@ -1,0 +1,22 @@
+[
+  {
+    "question": "What is the main methodology used in the first music generation paper?",
+    "ground_truth": "The paper proposes a transformer-based architecture for music generation using MIDI representations."
+  },
+  {
+    "question": "What datasets were used for evaluation?",
+    "ground_truth": "The authors used the Lakh MIDI dataset and the Nottingham dataset for training and evaluation."
+  },
+  {
+    "question": "What are the key limitations mentioned?",
+    "ground_truth": "The model struggles with long-term structure and requires significant computational resources for training."
+  },
+  {
+    "question": "How does the second paper improve upon the first?",
+    "ground_truth": "The second paper introduces attention mechanisms and a larger training dataset to improve generation quality."
+  },
+  {
+    "question": "What evaluation metrics are used to compare the models?",
+    "ground_truth": "The papers use BLEU score, perplexity, and human evaluation metrics to compare model outputs."
+  }
+]

@@ -30,14 +30,6 @@ export default function LoadingScreen() {
       background: 'var(--color-paper)',
       padding: '2rem',
     }}>
-      <motion.div
-        style={{ fontSize: '3.5rem', marginBottom: '2rem', lineHeight: 1 }}
-        animate={{ rotate: 360 }}
-        transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
-      >
-        📰
-      </motion.div>
-
       <div style={{
         maxWidth: 460,
         width: '100%',
@@ -47,16 +39,12 @@ export default function LoadingScreen() {
         padding: '2.5rem',
         position: 'relative',
       }}>
-        {/* Ornamental corners */}
-        {[{t:8,l:8},{t:8,r:8},{b:8,l:8},{b:8,r:8}].map((pos, i) => (
-          <span key={i} style={{ position: 'absolute', ...pos, fontFamily: 'var(--font-display)', fontSize: '0.7rem', color: 'var(--color-ink-light)', lineHeight: 1 }}>✦</span>
-        ))}
 
         <div style={{ borderTop: '3px solid var(--color-ink)', marginBottom: '3px' }} />
         <div style={{ borderTop: '1px solid var(--color-ink)', marginBottom: '1.5rem' }} />
 
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--color-ink-light)', marginBottom: '1rem' }}>
-          — Press in Progress —
+          Press in Progress
         </p>
 
         <AnimatePresence mode="wait">
@@ -81,7 +69,7 @@ export default function LoadingScreen() {
         </div>
 
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--color-ink-light)', letterSpacing: '0.08em' }}>
-          This may take 30–60 seconds. The press never sleeps.
+          This may take few minutes... the press never sleeps.
         </p>
 
         <div style={{ borderBottom: '1px solid var(--color-ink)', marginTop: '1.5rem', marginBottom: '3px' }} />

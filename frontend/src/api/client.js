@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API = axios.create({ baseURL: 'http://localhost:8000' })
+const API = axios.create({ baseURL: import.meta.env.VITE_API_URL || '', withCredentials: true })
 
 export const createSession = () => API.post('/session')
 
@@ -18,5 +18,7 @@ export const getChunk = (sessionId, chunkIndex) =>
   API.get(`/chunk/${sessionId}/${chunkIndex}`)
 
 export const deleteSession = (sessionId) => API.delete(`/session/${sessionId}`)
+
+export const evaluate = (sessionId, questions) => API.post(`/evaluate/${sessionId}`, questions)
 
 export const healthCheck = () => API.get('/health')

@@ -1,6 +1,11 @@
 from pathlib import Path
 
-KNOWLEDGE_DIR = Path(__file__).parent / "knowledge"
+# Criteria live at backend/knowledge/{concepts,evaluation}/*.md. This module is
+# backend/llm/okf_loader.py, so Path(__file__).parent is backend/llm — the old
+# value (parent / "knowledge") pointed at the non-existent backend/llm/knowledge
+# and silently returned '' for every aspect, leaving prompts with an empty
+# criteria section.
+KNOWLEDGE_DIR = Path(__file__).parent.parent / "knowledge"
 
 ASPECT_MAP = {
     "methodology": ["methodology.md", "strong-methodology.md", "weak-methodology.md"],

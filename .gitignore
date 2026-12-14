@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+backend/data/
+backend/papers/
+backend/sessions/
+backend/evaluation_results/
+
+# Docker volumes
+*.log
+
+# Local API smoke-test output
+/body*.txt
+/ingest.json
+/q.json
+/r2.txt
+/r3.txt
+/report_body.txt
+/resp.txt
+/up.txt
+/backend/importtime.txt
+/backend/result.json
+/backend/results.txt

@@ -1,0 +1,135 @@
+services:
+  backend:
+    build: &backend-build
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    image: rpa-backend:local
+    container_name: rpa-backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment: &backend-env
+      # Point SQLAlchemy at Postgres instead of the SQLite fallback
+      DATABASE_URL: postgresql+psycopg2://rpa:rpa@postgres:5432/rpa
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: "6333"
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      # MinIO/RustFS (S3-compatible object storage for paper PDFs)
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${RPA_STORAGE_ACCESS_KEY:?Set RPA_STORAGE_ACCESS_KEY in the root .env}
+      MINIO_SECRET_KEY: ${RPA_STORAGE_SECRET_KEY:?Set RPA_STORAGE_SECRET_KEY in the root .env}
+      MINIO_BUCKET: papers
+      MINIO_SECURE: "false"
+    # API keys live in backend/.env — don't duplicate them into the root
+    # environment or compose interpolation (which can't read nested .env files).
+    env_file:
+      - backend/.env
+    volumes:
+      - backend-sessions:/app/sessions
+      - backend-eval:/app/evaluation_results
+    depends_on: &backend-dependencies
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    restart: unless-stopped
+
+  worker:
+    image: rpa-backend:local
+    build: *backend-build
+    command: python -m celery -A cache.redis_cache.celery_app worker --loglevel=info --concurrency=1
+    environment: *backend-env
+    env_file:
+      - backend/.env
+    volumes:
+      - backend-sessions:/app/sessions
+    depends_on:
+      <<: *backend-dependencies
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    container_name: rpa-frontend
+    ports:
+      - "127.0.0.1:80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: rpa-postgres
+    environment:
+      POSTGRES_USER: rpa
+      POSTGRES_PASSWORD: rpa
+      POSTGRES_DB: rpa
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rpa -d rpa"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: rpa-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: rpa-qdrant
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+
+  minio:
+    image: rustfs/rustfs:latest
+    container_name: rpa-minio
+    command: server /data --console-address ":9001"
+    environment:
+      RUSTFS_ACCESS_KEY: ${RPA_STORAGE_ACCESS_KEY:?Set RPA_STORAGE_ACCESS_KEY in the root .env}
+      RUSTFS_SECRET_KEY: ${RPA_STORAGE_SECRET_KEY:?Set RPA_STORAGE_SECRET_KEY in the root .env}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  backend-sessions:
+  backend-eval:
+  postgres-data:
+  redis-data:
+  qdrant-data:
+  minio-data:

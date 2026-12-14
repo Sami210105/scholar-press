@@ -15,26 +15,18 @@ def load_documents(folder_path):
     return documents
 
 
+def read_pdf(file, filename):
+    with pdfplumber.open(file) as pdf:
+        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    return {"source": filename, "paper_id": os.path.splitext(filename)[0], "text": text}
+
+
 def load_pdfs(folder_path):
     documents = []
     for filename in os.listdir(folder_path):
-        if filename.endswith(".pdf"):
+        if filename.lower().endswith(".pdf"):
             path = os.path.join(folder_path, filename)
-            with pdfplumber.open(path) as pdf:
-                full_text = ""
-                for page in pdf.pages:
-                    page_text = page.extract_text()
-                    if page_text:
-                        full_text += page_text + "\n"
-
-            paper_id = os.path.splitext(filename)[0]
-
-            documents.append({
-                "source": filename,
-                "paper_id": paper_id,
-                "text": full_text
-            })
-
+            documents.append(read_pdf(path, filename))
     return documents
 
 

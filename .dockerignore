@@ -1,0 +1,14 @@
+.git
+**/.venv
+**/venv
+**/node_modules
+**/__pycache__
+**/dist
+backend/sessions
+*.pt
+*.bin
+**/.env
+backend/evaluation_results
+backend/result.json
+backend/results.txt
+backend/importtime.txt

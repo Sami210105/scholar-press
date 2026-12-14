@@ -53,11 +53,14 @@ export default function App() {
         />
       )}
 
-      {page === PAGES.HOME && (
-        <HomePage
-          onReportReady={handleReportReady}
-          onLoadingStart={() => setPage(PAGES.LOADING)}
-        />
+      {page !== PAGES.REPORT && (
+        <div hidden={page === PAGES.LOADING}>
+          <HomePage
+            onReportReady={handleReportReady}
+            onLoadingStart={() => setPage(PAGES.LOADING)}
+            onLoadingError={() => setPage(PAGES.HOME)}
+          />
+        </div>
       )}
 
       {page === PAGES.LOADING && <LoadingScreen />}
